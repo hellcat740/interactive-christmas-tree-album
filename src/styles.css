@@ -1,0 +1,2249 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #020817;
+  font-family: 'Noto Serif SC', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+#scene-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+#scene-canvas.is-hovering-photo {
+  cursor: pointer;
+}
+
+#scene-canvas.is-dragging {
+  cursor: grabbing;
+}
+
+/* Soft cinema vignette */
+.vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 50% 44%,
+    rgba(3, 12, 28, 0) 48%,
+    rgba(2, 6, 18, 0.46) 86%,
+    rgba(1, 3, 10, 0.72) 100%
+  );
+  z-index: 2;
+}
+
+/* Both side blurred code flanks balanced cleanly */
+.ambient-code-flank.flank-left {
+  opacity: 0.44;
+}
+
+/* Bottom Calligraphic "Merry Christmas" */
+.title-wrap {
+  position: fixed;
+  left: 50%;
+  bottom: clamp(10px, 2.2vh, 28px);
+  transform: translateX(-50%) translateY(22px);
+  text-align: center;
+  pointer-events: none;
+  z-index: 10;
+  opacity: 0;
+  filter: blur(8px);
+  transition:
+    opacity 2.1s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 2.1s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 1.9s ease;
+  width: 92vw;
+}
+
+.title-wrap.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+  filter: blur(0);
+}
+
+.merry-title {
+  font-family: 'Great Vibes', 'Snell Roundhand', 'Brush Script MT', 'Segoe Script', cursive;
+  font-weight: 400;
+  font-size: clamp(2.15rem, 5.2vw, 4.35rem);
+  line-height: 1.18;
+  letter-spacing: 0.025em;
+  background: linear-gradient(
+    115deg,
+    #dbeeff 0%,
+    #ffffff 28%,
+    #ffe7a8 52%,
+    #ffffff 74%,
+    #c6e6ff 100%
+  );
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 18px rgba(176, 224, 255, 0.5))
+    drop-shadow(0 0 36px rgba(255, 226, 150, 0.26));
+  animation: titleShimmer 7.5s ease-in-out infinite;
+  white-space: nowrap;
+}
+
+@keyframes titleShimmer {
+  0%,
+  100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+.interaction-hint {
+  margin-top: 6px;
+  font-size: clamp(11px, 1.3vw, 13px);
+  letter-spacing: 0.14em;
+  color: rgba(215, 234, 255, 0.62);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 1.4s ease 1.1s, transform 1.4s ease 1.1s;
+}
+
+.title-wrap.is-visible .interaction-hint {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Interactive Polaroid Magnified Preview Layer */
+.polaroid-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  perspective: 1100px;
+}
+
+.polaroid-backdrop {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 48%, rgba(4, 12, 28, 0.36), rgba(2, 6, 16, 0.68));
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.36s ease;
+}
+
+.polaroid-layer.is-pinned .polaroid-backdrop {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.polaroid-card {
+  --base-tilt: -2deg;
+  --tilt-x: 0deg;
+  --tilt-y: 0deg;
+
+  position: fixed;
+  left: 50%;
+  top: 48%;
+  width: min(316px, 84vw);
+  padding: 15px 15px 22px;
+  border-radius: 4px;
+  background:
+    linear-gradient(155deg, #fffdf9 0%, #f6f1e6 58%, #eee7d8 100%);
+  box-shadow:
+    0 28px 65px rgba(0, 4, 16, 0.72),
+    0 8px 22px rgba(0, 0, 0, 0.42),
+    0 0 36px rgba(255, 226, 152, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  opacity: 0;
+  pointer-events: none;
+  transform:
+    translate(-50%, -50%)
+    scale(0.68)
+    rotate(var(--base-tilt))
+    rotateX(var(--tilt-x))
+    rotateY(var(--tilt-y));
+  transform-style: preserve-3d;
+  transition:
+    opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    left 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    top 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity, left, top;
+}
+
+.polaroid-layer.is-visible .polaroid-card {
+  opacity: 1;
+  pointer-events: none;
+  transform:
+    translate(-50%, -50%)
+    scale(1)
+    rotate(var(--base-tilt))
+    rotateX(var(--tilt-x))
+    rotateY(var(--tilt-y));
+}
+
+.polaroid-layer.is-pinned .polaroid-card {
+  pointer-events: auto;
+  width: min(368px, 88vw);
+  padding: 18px 18px 26px;
+  box-shadow:
+    0 34px 85px rgba(0, 4, 16, 0.85),
+    0 0 54px rgba(255, 224, 148, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+/* Decorative brass/gold clip at the top of the Polaroid */
+.polaroid-pin {
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 44px;
+  height: 18px;
+  border-radius: 3px;
+  background: linear-gradient(135deg, #fff1ba 0%, #e5b247 50%, #a56e18 100%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.36);
+}
+
+.polaroid-pin::after {
+  content: '';
+  position: absolute;
+  inset: 3px 6px;
+  border-radius: 2px;
+  border: 1px solid rgba(255, 250, 232, 0.65);
+}
+
+.polaroid-photo-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  background: #0c172b;
+  border-radius: 2px;
+  box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+.polaroid-photo-frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #101624;
+  transition: transform 0.6s ease;
+}
+
+.polaroid-card:hover .polaroid-photo-frame img {
+  transform: scale(1.025);
+}
+
+/* Subtle glossy instant-film reflection */
+.polaroid-gloss {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    130deg,
+    rgba(255, 255, 255, 0.22) 0%,
+    rgba(255, 255, 255, 0.04) 36%,
+    rgba(255, 255, 255, 0) 58%,
+    rgba(255, 240, 210, 0.08) 100%
+  );
+}
+
+/* Classic generous Polaroid lower chin with handwritten caption */
+.polaroid-footer {
+  padding: 15px 4px 2px;
+  color: #362e26;
+}
+
+.polaroid-caption {
+  font-family: 'Caveat', 'Noto Serif SC', cursive, serif;
+  font-size: 19px;
+  line-height: 1.35;
+  color: #2f2822;
+  letter-spacing: 0.02em;
+  min-height: 26px;
+}
+
+.polaroid-meta {
+  margin-top: 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: 'Caveat', 'Noto Serif SC', sans-serif;
+  font-size: 14px;
+  color: #84786b;
+  letter-spacing: 0.06em;
+}
+
+/* Close & Navigation buttons (shown when pinned/clicked) */
+.polaroid-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(32, 26, 20, 0.56);
+  color: #fffaf0;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, background 0.22s ease;
+  z-index: 4;
+}
+
+.polaroid-layer.is-pinned .polaroid-close {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.polaroid-close:hover {
+  background: rgba(20, 16, 12, 0.85);
+}
+
+.polaroid-nav {
+  position: absolute;
+  top: 44%;
+  left: -52px;
+  right: -52px;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.polaroid-layer.is-pinned .polaroid-nav {
+  opacity: 1;
+}
+
+.nav-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(10, 22, 46, 0.65);
+  backdrop-filter: blur(8px);
+  color: #ffffff;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  transition: all 0.2s ease;
+}
+
+.nav-btn:hover {
+  background: rgba(24, 48, 90, 0.9);
+  transform: scale(1.08);
+}
+
+@media (max-width: 640px) {
+  .controls {
+    top: 14px;
+    right: 14px;
+    gap: 8px;
+  }
+
+  .ctrl-btn {
+    padding: 7px 11px;
+    font-size: 12px;
+  }
+
+  .polaroid-nav {
+    left: 10px;
+    right: 10px;
+    top: 40%;
+  }
+}
+
+/* =========================================================
+   Subtle Hover Tooltip Pill (Gifts & Photo Album)
+   ========================================================= */
+.hover-pill {
+  position: fixed;
+  left: 50%;
+  bottom: clamp(114px, 16vh, 152px);
+  transform: translateX(-50%) translateY(8px);
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 224, 154, 0.42);
+  background: rgba(8, 20, 44, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #fff2ce;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45), 0 0 18px rgba(255, 214, 130, 0.2);
+  pointer-events: none;
+  opacity: 0;
+  z-index: 18;
+  transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  white-space: nowrap;
+}
+
+.hover-pill.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Shared Frosted Modal Backdrop & Close Button */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(circle at 50% 45%, rgba(6, 16, 36, 0.56), rgba(2, 5, 14, 0.82));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.modal-close-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(14, 26, 52, 0.72);
+  color: #f6f0e4;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: all 0.2s ease;
+}
+
+.modal-close-btn:hover {
+  background: rgba(34, 52, 92, 0.95);
+  border-color: rgba(255, 232, 174, 0.65);
+  transform: scale(1.06);
+}
+
+/* =========================================================
+   Gift Box -> Interactive Clickable Photo Stack Modal
+   ========================================================= */
+.gift-stack-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gift-stack-modal.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.gift-stack-shell {
+  position: relative;
+  z-index: 2;
+  width: min(860px, 94vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  transform: translateY(18px) scale(0.95);
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.gift-stack-modal.is-open .gift-stack-shell {
+  transform: translateY(0) scale(1);
+}
+
+.gift-stack-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 8px;
+}
+
+.gift-stack-title-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gift-badge {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f5cd68, #c48822);
+  color: #211406;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+}
+
+.gift-stack-title-group h2 {
+  font-size: clamp(16px, 2.2vw, 21px);
+  font-weight: 400;
+  color: #fff6e2;
+  letter-spacing: 0.05em;
+}
+
+.gift-stack-count {
+  font-family: 'Caveat', sans-serif;
+  font-size: 17px;
+  color: rgba(232, 240, 255, 0.72);
+}
+
+.gift-stack-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pill-action-btn {
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 224, 152, 0.36);
+  background: rgba(18, 34, 66, 0.7);
+  color: #ffeec4;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: all 0.22s ease;
+}
+
+.pill-action-btn:hover,
+.pill-action-btn.is-active {
+  background: rgba(242, 198, 96, 0.24);
+  border-color: rgba(255, 224, 152, 0.78);
+  color: #ffffff;
+}
+
+.gift-stack-body {
+  position: relative;
+  width: 100%;
+  height: clamp(360px, 56vh, 465px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.gift-stack-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.stack-card {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: clamp(238px, 34vw, 318px);
+  padding: 13px 13px 18px;
+  border-radius: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.76);
+  background: linear-gradient(155deg, #fffdf9 0%, #f5efe3 62%, #ece3d2 100%);
+  box-shadow:
+    0 20px 44px rgba(0, 4, 16, 0.62),
+    0 4px 12px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+  text-align: left;
+  transition:
+    transform 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.32s ease,
+    opacity 0.32s ease;
+  will-change: transform;
+}
+
+.stack-card.is-top {
+  box-shadow:
+    0 30px 72px rgba(0, 4, 16, 0.78),
+    0 0 42px rgba(255, 222, 146, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96);
+}
+
+.stack-card:not(.is-top):hover {
+  filter: brightness(1.04);
+  box-shadow:
+    0 24px 52px rgba(0, 4, 16, 0.72),
+    0 0 24px rgba(255, 226, 154, 0.32);
+}
+
+.stack-card-photo {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  overflow: hidden;
+  border-radius: 2px;
+  background: #0d1a30;
+}
+
+.stack-card-photo img,
+.stack-card-photo video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #0f1524;
+}
+
+.stack-card-gloss {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(132deg, rgba(255, 255, 255, 0.22) 0%, rgba(255, 255, 255, 0) 54%);
+}
+
+.stack-card-footer {
+  padding: 12px 3px 0;
+  color: #352d25;
+}
+
+.stack-card-caption {
+  font-family: 'Caveat', 'Noto Serif SC', cursive, serif;
+  font-size: clamp(16px, 2vw, 19px);
+  line-height: 1.3;
+  color: #2c251f;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stack-card-meta {
+  margin-top: 5px;
+  display: flex;
+  justify-content: space-between;
+  font-family: 'Caveat', sans-serif;
+  font-size: 13px;
+  color: #847668;
+}
+
+.stack-side-nav {
+  position: relative;
+  z-index: 25;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(12, 24, 50, 0.68);
+  color: #ffffff;
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  transition: all 0.2s ease;
+}
+
+.stack-side-nav:hover {
+  background: rgba(28, 52, 96, 0.92);
+  border-color: rgba(255, 224, 150, 0.72);
+  transform: scale(1.08);
+}
+
+.gift-stack-tip {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: rgba(220, 234, 255, 0.68);
+  text-align: center;
+}
+
+.gift-stack-thumbs {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  overflow-x: auto;
+  max-width: min(760px, 92vw);
+  padding: 8px 6px 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 224, 150, 0.35) transparent;
+}
+
+.stack-thumb {
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
+  padding: 3px;
+  border-radius: 5px;
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 252, 244, 0.9);
+  cursor: pointer;
+  overflow: hidden;
+  opacity: 0.62;
+  transform: translateY(0);
+  transition: all 0.22s ease;
+  display: grid;
+  place-items: center;
+}
+
+.thumb-video-icon {
+  color: #3a2b1d;
+  font-size: 16px;
+}
+
+.stack-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 2px;
+}
+
+.stack-thumb:hover {
+  opacity: 0.9;
+  transform: translateY(-3px);
+}
+
+.stack-thumb.is-active {
+  opacity: 1;
+  border-color: #f7cf6a;
+  box-shadow: 0 0 14px rgba(255, 214, 118, 0.55);
+  transform: translateY(-5px) scale(1.08);
+}
+
+/* =========================================================
+   Photo Album -> 3D Page-Flipping Hardcover Book Modal
+   ========================================================= */
+.album-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 42;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.album-modal.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.album-shell {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+  width: min(920px, 95vw);
+  transform: translateY(16px) scale(0.95);
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.album-modal.is-open .album-shell {
+  transform: translateY(0) scale(1);
+}
+
+.album-close-btn {
+  align-self: flex-end;
+  margin-right: 4px;
+}
+
+.album-stage {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  perspective: 2200px;
+}
+
+.album-book {
+  --page-w: min(390px, 44vw);
+  --page-h: min(505px, 66vh);
+
+  position: relative;
+  width: calc(var(--page-w) * 2);
+  height: var(--page-h);
+  transform-style: preserve-3d;
+  transition: transform 0.72s cubic-bezier(0.645, 0.045, 0.355, 1);
+}
+
+/* When closed on front cover, center the single cover cleanly in the viewport */
+.album-book.is-closed-front {
+  transform: translateX(calc(var(--page-w) * -0.5));
+}
+
+.album-book.is-open-spread {
+  transform: translateX(0);
+}
+
+/* Stationary right back cover board */
+.album-back-board {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--page-w);
+  height: 100%;
+  border-radius: 2px 12px 12px 2px;
+  background: linear-gradient(145deg, #5d1424 0%, #3a0b16 100%);
+  box-shadow:
+    0 28px 65px rgba(0, 3, 14, 0.75),
+    inset 6px 0 18px rgba(0, 0, 0, 0.45);
+  display: grid;
+  place-items: center;
+  z-index: 0;
+}
+
+.album-back-inner {
+  width: calc(100% - 28px);
+  height: calc(100% - 28px);
+  border: 1px solid rgba(244, 206, 118, 0.32);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: rgba(248, 218, 146, 0.65);
+}
+
+.back-star {
+  font-size: 28px;
+}
+
+.back-note {
+  font-family: 'Caveat', serif;
+  font-size: 18px;
+  letter-spacing: 0.08em;
+}
+
+.album-spine-shadow {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: 50%;
+  width: 28px;
+  transform: translateX(-50%);
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(30, 18, 12, 0.24) 48%,
+    rgba(10, 6, 4, 0.42) 50%,
+    rgba(30, 18, 12, 0.22) 52%,
+    rgba(0, 0, 0, 0) 100%
+  );
+  pointer-events: none;
+  z-index: 40;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+}
+
+.album-book.is-open-spread .album-spine-shadow {
+  opacity: 1;
+}
+
+.album-sheets {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+}
+
+/* Individual 3D double-sided sheet */
+.album-sheet {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--page-w);
+  height: 100%;
+  transform-origin: left center;
+  transform-style: preserve-3d;
+  transform: rotateY(0deg);
+  transition: transform 0.76s cubic-bezier(0.645, 0.045, 0.355, 1);
+  will-change: transform;
+}
+
+.album-sheet.is-flipped {
+  transform: rotateY(-180deg);
+}
+
+.album-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+/* Right-hand page (front face of sheet) */
+.album-face-front {
+  transform: translateZ(0.5px);
+  border-radius: 2px 11px 11px 2px;
+  background: linear-gradient(90deg, #e8dfd0 0%, #faf5ea 5%, #fdfaf3 94%, #ebe2d2 100%);
+  box-shadow:
+    inset 12px 0 22px -12px rgba(42, 28, 16, 0.25),
+    4px 14px 28px rgba(0, 4, 14, 0.35);
+}
+
+/* Left-hand page (back face of sheet, rotated 180deg) */
+.album-face-back {
+  transform: rotateY(180deg) translateZ(0.5px);
+  border-radius: 11px 2px 2px 11px;
+  background: linear-gradient(270deg, #e8dfd0 0%, #faf5ea 5%, #fdfaf3 94%, #ebe2d2 100%);
+  box-shadow:
+    inset -12px 0 22px -12px rgba(42, 28, 16, 0.25),
+    -4px 14px 28px rgba(0, 4, 14, 0.35);
+}
+
+/* Hardcover front face styling (Sheet 0 front) */
+.album-sheet.is-cover-sheet .album-face-front {
+  background: linear-gradient(145deg, #6e172a 0%, #4b0f1d 55%, #300811 100%);
+  box-shadow:
+    0 28px 65px rgba(0, 3, 14, 0.8),
+    inset 14px 0 22px rgba(0, 0, 0, 0.42),
+    inset -2px 0 6px rgba(255, 224, 146, 0.25);
+}
+
+.album-cover-face {
+  width: 100%;
+  height: 100%;
+  padding: 20px;
+  display: flex;
+}
+
+.album-cover-border {
+  flex: 1;
+  border: 2px solid rgba(244, 206, 114, 0.72);
+  border-radius: 6px;
+  outline: 1px solid rgba(244, 206, 114, 0.35);
+  outline-offset: -8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px 18px;
+  color: #fae2a0;
+}
+
+.album-cover-star {
+  font-size: 46px;
+  line-height: 1;
+  color: #ffe7a3;
+  text-shadow: 0 0 22px rgba(255, 218, 128, 0.65);
+  margin-bottom: 18px;
+}
+
+.album-cover-subtitle {
+  font-size: 11px;
+  letter-spacing: 0.24em;
+  color: rgba(248, 222, 158, 0.78);
+  margin-bottom: 10px;
+}
+
+.album-cover-title {
+  font-family: 'Great Vibes', Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(2.2rem, 4.2vw, 3.3rem);
+  line-height: 1.1;
+  color: #fff0be;
+  text-shadow: 0 2px 16px rgba(0, 0, 0, 0.45);
+}
+
+.album-cover-divider {
+  width: 82px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #f5cd6d, transparent);
+  margin: 22px 0 18px;
+}
+
+.album-cover-hint {
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: rgba(255, 236, 186, 0.76);
+}
+
+/* Inner photo page layout */
+.album-page-inner {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  padding: clamp(18px, 3vw, 28px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #352b22;
+}
+
+.album-photo-mount {
+  position: relative;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  padding: 8px;
+  background: #ffffff;
+  border-radius: 3px;
+  box-shadow:
+    0 6px 18px rgba(42, 30, 18, 0.18),
+    0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.album-photo-mount img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #141824;
+  border-radius: 1px;
+}
+
+/* Classic metallic gold photo corner mounts */
+.photo-corner {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  border: 2.5px solid #d5a74a;
+  pointer-events: none;
+}
+
+.photo-corner.tl {
+  top: 2px;
+  left: 2px;
+  border-right: none;
+  border-bottom: none;
+}
+.photo-corner.tr {
+  top: 2px;
+  right: 2px;
+  border-left: none;
+  border-bottom: none;
+}
+.photo-corner.bl {
+  bottom: 2px;
+  left: 2px;
+  border-right: none;
+  border-top: none;
+}
+.photo-corner.br {
+  bottom: 2px;
+  right: 2px;
+  border-left: none;
+  border-top: none;
+}
+
+.album-page-text {
+  padding-top: 10px;
+  padding-bottom: 18px;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.album-page-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px solid rgba(164, 138, 98, 0.25);
+  padding-bottom: 5px;
+}
+
+.album-page-title {
+  font-size: clamp(14px, 1.7vw, 17px);
+  font-weight: 500;
+  color: #2f251c;
+  letter-spacing: 0.05em;
+}
+
+.album-page-date {
+  font-family: 'Caveat', sans-serif;
+  font-size: 14px;
+  color: #8f7b64;
+}
+
+.album-page-caption {
+  font-size: clamp(12px, 1.3vw, 13.5px);
+  line-height: 1.65;
+  color: #5c4e40;
+}
+
+.album-page-num {
+  position: absolute;
+  bottom: 12px;
+  right: 18px;
+  font-family: 'Caveat', serif;
+  font-size: 14px;
+  color: #9e8d79;
+}
+
+.album-face-back .album-page-num {
+  right: auto;
+  left: 18px;
+}
+
+/* Closing dedication page */
+.album-page-dedication {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 14px;
+}
+
+.dedication-star {
+  font-size: 36px;
+  color: #c99636;
+}
+
+.album-page-dedication h3 {
+  font-family: 'Great Vibes', Georgia, serif;
+  font-weight: 400;
+  font-size: clamp(2rem, 3.6vw, 2.7rem);
+  color: #5c1927;
+}
+
+.album-page-dedication p {
+  font-size: 14px;
+  line-height: 1.9;
+  color: #5f4f41;
+}
+
+.dedication-year {
+  margin-top: 8px;
+  font-family: 'Caveat', serif;
+  font-size: 16px;
+  letter-spacing: 0.12em;
+  color: #9b8468;
+}
+
+/* Bottom album page-turn controls */
+.album-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+}
+
+.album-nav-btn {
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 226, 158, 0.36);
+  background: rgba(14, 28, 56, 0.72);
+  color: #fff2ce;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: all 0.22s ease;
+}
+
+.album-nav-btn:hover:not(:disabled) {
+  background: rgba(242, 198, 96, 0.24);
+  border-color: rgba(255, 228, 162, 0.8);
+  transform: translateY(-1px);
+}
+
+.album-nav-btn:disabled {
+  opacity: 0.34;
+  cursor: not-allowed;
+}
+
+.album-page-indicator {
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: rgba(235, 242, 255, 0.82);
+  min-width: 135px;
+  text-align: center;
+}
+
+@media (max-width: 680px) {
+  .album-book {
+    --page-w: 46vw;
+    --page-h: min(390px, 56vh);
+  }
+
+  .album-page-inner {
+    padding: 12px;
+  }
+
+  .album-page-caption {
+    font-size: 11px;
+    line-height: 1.45;
+  }
+
+  .stack-side-nav {
+    width: 34px;
+    height: 34px;
+    font-size: 20px;
+  }
+}
+
+
+/* =========================================================
+   Special Physical Two-Envelope Velvet Gift Box Modal
+   ========================================================= */
+.envelope-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 39;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.envelope-modal.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.envelope-shell {
+  position: relative;
+  z-index: 2;
+  width: min(560px, 92vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  transform: translateY(18px) scale(0.95);
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.envelope-modal.is-open .envelope-shell {
+  transform: translateY(0) scale(1);
+}
+
+.envelope-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 6px;
+}
+
+.envelope-box-stage {
+  position: relative;
+  width: 100%;
+  min-height: clamp(275px, 42vh, 345px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-top: 44px;
+  padding-bottom: 10px;
+  perspective: 1400px;
+}
+
+/* Open physical midnight-navy velvet gift box tray (compact & refined) */
+.velvet-gift-tray {
+  position: relative;
+  width: min(520px, 90vw);
+  padding: 26px clamp(14px, 3vw, 28px) 38px;
+  border-radius: 13px;
+  background: linear-gradient(175deg, #162b57 0%, #0d1d3f 55%, #081229 100%);
+  border: 2px solid rgba(244, 206, 122, 0.48);
+  box-shadow:
+    0 32px 76px rgba(0, 4, 18, 0.84),
+    0 0 42px rgba(102, 168, 255, 0.14),
+    inset 0 18px 34px rgba(0, 4, 16, 0.68),
+    inset 0 0 0 5px rgba(8, 18, 42, 0.88),
+    inset 0 0 0 6px rgba(244, 206, 122, 0.24);
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), filter 0.38s ease;
+}
+
+.velvet-gift-tray.is-pulling {
+  transform: scale(0.965) translateY(8px);
+  filter: brightness(0.88);
+}
+
+.tray-lining {
+  position: absolute;
+  inset: 9px;
+  border-radius: 7px;
+  background:
+    radial-gradient(ellipse at 50% 25%, rgba(62, 108, 186, 0.22), transparent 68%),
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.016) 0px,
+      rgba(255, 255, 255, 0.016) 5px,
+      transparent 5px,
+      transparent 10px
+    );
+  pointer-events: none;
+}
+
+/* Crisp folded cream tissue paper peeking inside the box */
+.tray-tissue {
+  position: absolute;
+  inset: 12px 16px 22px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(255, 248, 234, 0.14) 0%, rgba(255, 245, 224, 0.04) 100%);
+  border: 1px dashed rgba(255, 236, 196, 0.18);
+  pointer-events: none;
+}
+
+/* Physical front box rim overlapping the bottom of resting envelopes */
+.tray-front-lip {
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  bottom: -2px;
+  height: 48px;
+  border-radius: 4px 4px 13px 13px;
+  background: linear-gradient(180deg, #1d3972 0%, #112550 48%, #0a1736 100%);
+  border-top: 2px solid rgba(250, 218, 140, 0.64);
+  box-shadow:
+    0 -10px 24px rgba(0, 4, 16, 0.58),
+    inset 0 2px 5px rgba(255, 232, 174, 0.24);
+  z-index: 6;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.tray-ribbon-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 44px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, #c28822 0%, #f8dc8c 45%, #fff2c4 52%, #d49a2f 100%);
+  box-shadow: 0 0 16px rgba(255, 214, 118, 0.35);
+}
+
+.envelope-slot-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 214px));
+  justify-content: center;
+  gap: clamp(12px, 2.6vw, 24px);
+  align-items: end;
+  z-index: 4;
+}
+
+/* Individual Compact Physical Draggable Wax-Sealed Envelope */
+.physical-envelope {
+  --base-rot: 0deg;
+  --drag-x: 0px;
+  --drag-y: 0px;
+  --drag-rot: 0deg;
+  --pull-progress: 0;
+
+  position: relative;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  perspective: 1100px;
+  z-index: 4;
+  transform: translate3d(0, 12px, 0) rotate(var(--base-rot));
+  transition: transform 0.44s cubic-bezier(0.22, 1, 0.36, 1), filter 0.28s ease;
+  will-change: transform;
+}
+
+.physical-envelope:hover {
+  z-index: 9;
+  transform: translate3d(0, -12px, 0) rotate(calc(var(--base-rot) * 0.5)) scale(1.03);
+}
+
+/* Selected envelope lifts out of the velvet box lip ready to be pulled free */
+.physical-envelope.is-selected {
+  z-index: 12;
+  transform: translate3d(0, -28px, 0) rotate(0deg) scale(1.055);
+}
+
+/* Active 1:1 pointer drag pulling the physical letter out of the box */
+.physical-envelope.is-dragging {
+  cursor: grabbing;
+  z-index: 24;
+  transition: none;
+  transform: translate3d(
+      var(--drag-x),
+      calc(-28px + var(--drag-y)),
+      0
+    )
+    rotate(var(--drag-rot))
+    scale(calc(1.06 + var(--pull-progress) * 0.06));
+}
+
+.physical-envelope.is-pulled-out {
+  z-index: 28;
+  transition: transform 0.48s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.42s ease 0.14s;
+  transform: translate3d(0, -108px, 0) rotate(0deg) scale(1.12);
+}
+
+/* Realistic multi-layer cardstock thickness beneath the envelope */
+.envelope-depth-stack {
+  position: absolute;
+  inset: 4px -2px -4px 3px;
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      #dfd0b5 0px,
+      #dfd0b5 1.5px,
+      #c6b08c 1.5px,
+      #c6b08c 3px
+    );
+  box-shadow:
+    0 14px 28px rgba(0, 4, 16, 0.62),
+    0 2px 5px rgba(0, 0, 0, 0.4);
+  z-index: 0;
+}
+
+.envelope-body {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  aspect-ratio: 1.46 / 1;
+  border-radius: 6px;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(150, 122, 82, 0.035) 0px,
+      rgba(150, 122, 82, 0.035) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(150, 122, 82, 0.025) 0px,
+      rgba(150, 122, 82, 0.025) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    linear-gradient(155deg, #fef8ec 0%, #f4e7d0 54%, #e7d4b3 100%);
+  box-shadow:
+    0 16px 36px rgba(0, 4, 18, 0.56),
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    inset 0 0 0 1px rgba(176, 140, 88, 0.34);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transform-style: preserve-3d;
+}
+
+.physical-envelope.is-selected .envelope-body,
+.physical-envelope.is-dragging .envelope-body {
+  box-shadow:
+    0 26px 56px rgba(0, 4, 18, 0.78),
+    0 0 34px rgba(255, 222, 146, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 0 0 1.5px rgba(242, 200, 110, 0.68);
+}
+
+/* Deep burgundy velvet envelope inner lining visible as the flap hinges open */
+.envelope-inside-liner {
+  position: absolute;
+  inset: 2px;
+  border-radius: 4px;
+  background:
+    repeating-linear-gradient(
+      45deg,
+      rgba(255, 224, 152, 0.06) 0px,
+      rgba(255, 224, 152, 0.06) 2px,
+      transparent 2px,
+      transparent 7px
+    ),
+    linear-gradient(180deg, #5d1626 0%, #7f2236 44%, #efe2ca 44%);
+  pointer-events: none;
+  z-index: 1;
+}
+
+/* Folded Polaroid/photo card peeking & sliding upward out of the envelope as it unseals */
+.envelope-letter-insert {
+  position: absolute;
+  top: 10%;
+  left: 11%;
+  right: 11%;
+  height: 76%;
+  padding: 5px;
+  border-radius: 3px;
+  background: #fffdf8;
+  box-shadow: 0 4px 14px rgba(34, 20, 8, 0.28);
+  z-index: 2;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  color: #cfa046;
+  transform: translateY(calc(var(--pull-progress) * -42px));
+  transition: transform 0.36s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.physical-envelope.is-dragging .envelope-letter-insert {
+  transition: none;
+}
+
+.physical-envelope.is-unsealing .envelope-letter-insert {
+  transform: translateY(-68px) scale(1.04);
+}
+
+.envelope-letter-insert img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 2px;
+  opacity: 0.94;
+}
+
+/* Layered folded paper gussets & pocket seams */
+.envelope-pocket-left,
+.envelope-pocket-right,
+.envelope-pocket-bottom {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: 6px;
+}
+
+.envelope-pocket-left {
+  background: linear-gradient(125deg, #f6ead6 0%, #ead7b7 100%);
+  clip-path: polygon(0 0, 53% 50%, 0 100%);
+  z-index: 3;
+}
+
+.envelope-pocket-right {
+  background: linear-gradient(235deg, #f2e4cc 0%, #e3cea8 100%);
+  clip-path: polygon(100% 0, 47% 50%, 100% 100%);
+  z-index: 3;
+}
+
+.envelope-pocket-bottom {
+  background: linear-gradient(180deg, #faf2e2 0%, #ecd9b8 100%);
+  clip-path: polygon(0 100%, 50% 42%, 100% 100%);
+  filter: drop-shadow(0 -2px 3px rgba(96, 68, 34, 0.18));
+  z-index: 4;
+}
+
+/* Crisp engraved inner gold-foil hairline frame */
+.envelope-crease-lines {
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(196, 156, 86, 0.34);
+  border-radius: 3px;
+  pointer-events: none;
+  z-index: 4;
+}
+
+/* Hinged top triangular envelope flap — cleanly overlaps pocket seam (zero gap when sealed!) */
+.envelope-flap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 55%;
+  background: linear-gradient(180deg, #f5e8d1 0%, #e4cda6 100%);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform-origin: top center;
+  transform: rotateX(calc(var(--pull-progress) * 168deg));
+  transition: transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 5;
+  filter: drop-shadow(0 4px 6px rgba(48, 30, 12, 0.26));
+  pointer-events: none;
+}
+
+.envelope-flap-trim {
+  position: absolute;
+  inset: 4px 12px 7px;
+  background: transparent;
+  border-top: 1px solid rgba(206, 166, 92, 0.42);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.physical-envelope.is-dragging .envelope-flap {
+  transition: none;
+}
+
+.physical-envelope.is-unsealing .envelope-flap {
+  transform: rotateX(176deg);
+  z-index: 1;
+}
+
+/* Vintage serrated winter postage stamp in top-right corner */
+.envelope-stamp {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  width: 24px;
+  height: 29px;
+  border-radius: 2px;
+  background: linear-gradient(155deg, #a62438 0%, #751323 100%);
+  border: 1.5px dashed rgba(255, 246, 224, 0.85);
+  box-shadow: 0 2px 5px rgba(32, 16, 8, 0.26);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  z-index: 6;
+  pointer-events: none;
+}
+
+.stamp-star {
+  font-size: 10px;
+  line-height: 1;
+  color: #fce2a2;
+}
+
+.stamp-year {
+  font-family: Georgia, serif;
+  font-size: 7px;
+  color: rgba(255, 236, 192, 0.85);
+  letter-spacing: 0.05em;
+}
+
+/* Organic multi-lobe sculpted SVG crimson wax seal cleanly sealing the flap apex */
+.envelope-wax-seal {
+  position: absolute;
+  top: 49%;
+  left: 50%;
+  transform: translate(-50%, -50%) translateZ(16px) scale(calc(1 - var(--pull-progress) * 0.48));
+  opacity: clamp(0, calc(1 - var(--pull-progress) * 1.45), 1);
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  z-index: 7;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 7px rgba(38, 6, 12, 0.48));
+  transition: transform 0.28s ease, opacity 0.28s ease;
+}
+
+.wax-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.wax-glyph {
+  position: relative;
+  z-index: 2;
+  font-family: Georgia, serif;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffe8b0;
+  text-shadow: 0 1px 2px rgba(56, 4, 12, 0.65);
+}
+
+.physical-envelope.is-dragging .envelope-wax-seal {
+  transition: none;
+}
+
+/* Crisp engraved stationery nameplate tucked neatly along lower edge */
+.envelope-content {
+  position: relative;
+  z-index: 6;
+  width: 100%;
+  padding: 0 8px 8px;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.envelope-nameplate {
+  width: 94%;
+  padding: 4px 6px 4px;
+  border-radius: 3px;
+  background: rgba(255, 252, 244, 0.86);
+  border: 1px solid rgba(196, 158, 92, 0.38);
+  box-shadow: 0 2px 6px rgba(72, 48, 22, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.envelope-postmark {
+  font-size: 7.5px;
+  letter-spacing: 0.2em;
+  color: #9e8158;
+}
+
+.envelope-title {
+  font-size: clamp(11.5px, 1.35vw, 13.5px);
+  font-weight: 500;
+  color: #3a2618;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.envelope-count {
+  font-size: 9.5px;
+  color: #82694b;
+  letter-spacing: 0.04em;
+}
+
+/* =========================================================
+   Grid Picker Mode (for Gift Stacks / Envelopes > 8 photos)
+   ========================================================= */
+.gift-stack-grid {
+  display: none;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+  padding: 8px 6px;
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  gap: 12px;
+  align-content: start;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 224, 150, 0.38) transparent;
+}
+
+.gift-stack-body.is-grid-mode .gift-stack-stage {
+  display: none;
+}
+
+.gift-stack-body.is-grid-mode .gift-stack-grid {
+  display: grid;
+}
+
+.stack-grid-item {
+  border: 1.5px solid rgba(255, 255, 255, 0.55);
+  border-radius: 5px;
+  background: linear-gradient(155deg, #fffdf8, #f2eadb);
+  padding: 6px 6px 8px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 10px 24px rgba(0, 4, 16, 0.45);
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.stack-grid-item:hover {
+  transform: translateY(-4px) scale(1.02);
+  border-color: #f7d06b;
+}
+
+.stack-grid-item.is-active {
+  border-color: #f7d06b;
+  box-shadow: 0 0 20px rgba(255, 214, 118, 0.55);
+}
+
+.stack-grid-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: 2px;
+  overflow: hidden;
+  background: #101624;
+}
+
+.stack-grid-media img,
+.stack-grid-media video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.video-pill {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #ffeec4;
+  font-size: 10px;
+}
+
+.stack-grid-label {
+  font-size: 11.5px;
+  color: #3c3127;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* =========================================================
+   Dual-Album Topbar Tabs & Emerald Velvet Cover Theme
+   ========================================================= */
+.album-topbar {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 4px;
+}
+
+.album-tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.album-tab-btn {
+  padding: 7px 15px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 224, 152, 0.28);
+  background: rgba(12, 24, 52, 0.65);
+  color: rgba(235, 242, 255, 0.78);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: all 0.22s ease;
+}
+
+.album-tab-btn:hover {
+  border-color: rgba(255, 226, 156, 0.65);
+  color: #ffffff;
+}
+
+.album-tab-btn.is-active {
+  background: rgba(242, 198, 96, 0.24);
+  border-color: rgba(255, 226, 156, 0.85);
+  color: #fff4d2;
+  box-shadow: 0 0 18px rgba(255, 214, 120, 0.22);
+}
+
+/* Emerald Velvet Album Theme */
+.album-book.theme-emerald .album-back-board,
+.album-book.theme-emerald .album-sheet.is-cover-sheet .album-face-front {
+  background: linear-gradient(145deg, #155240 0%, #0b3529 55%, #062019 100%);
+}
+
+.album-cover-title {
+  font-family: 'Noto Serif SC', 'Great Vibes', Georgia, serif;
+  font-weight: 500;
+  font-size: clamp(1.45rem, 2.8vw, 2.15rem);
+  line-height: 1.38;
+}
+
+.album-page-inner.is-photo-only {
+  padding-bottom: 34px;
+}
+
+@media (max-width: 480px) {
+  .envelope-slot-row {
+    grid-template-columns: minmax(0, 232px);
+    gap: 18px;
+  }
+
+  .velvet-gift-tray {
+    padding: 22px 14px 36px;
+  }
+
+  .envelope-body {
+    aspect-ratio: 1.56 / 1;
+  }
+}
+
+
+/* =========================================================
+   Blurred Peripheral Scrolling Source Code & Memory Logs
+   ========================================================= */
+.ambient-code-flank {
+  position: fixed;
+  top: 7vh;
+  bottom: 10vh;
+  width: clamp(210px, 21vw, 340px);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0.44;
+  filter: blur(1.35px);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.9) 16%,
+    rgba(0, 0, 0, 0.9) 82%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(0, 0, 0, 0.9) 16%,
+    rgba(0, 0, 0, 0.9) 82%,
+    transparent 100%
+  );
+}
+
+.ambient-code-flank.flank-left {
+  left: clamp(14px, 2.2vw, 36px);
+}
+
+.ambient-code-flank.flank-right {
+  right: clamp(14px, 2.2vw, 36px);
+  text-align: left;
+}
+
+.ambient-code-track {
+  display: flex;
+  flex-direction: column;
+  will-change: transform;
+}
+
+.flank-left .ambient-code-track {
+  animation: ambientCodeScrollUp 46s linear infinite;
+}
+
+.flank-right .ambient-code-track {
+  animation: ambientCodeScrollUp 54s linear infinite;
+  animation-delay: -18s;
+}
+
+@keyframes ambientCodeScrollUp {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, -50%, 0);
+  }
+}
+
+.ambient-code-block {
+  font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', Consolas, monospace;
+  font-size: clamp(10.5px, 0.92vw, 12.5px);
+  line-height: 1.82;
+  color: rgba(162, 216, 255, 0.68);
+  white-space: pre;
+  overflow: hidden;
+  text-shadow: 0 0 12px rgba(96, 186, 255, 0.25);
+}
+
+.ambient-code-block .ck {
+  color: rgba(146, 198, 255, 0.92);
+}
+
+.ambient-code-block .cf {
+  color: rgba(114, 245, 216, 0.88);
+}
+
+.ambient-code-block .cs {
+  color: rgba(255, 224, 152, 0.82);
+}
+
+.ambient-code-block .cn {
+  color: rgba(188, 226, 255, 0.9);
+}
+
+.ambient-code-block .cc {
+  color: rgba(128, 174, 220, 0.52);
+  font-style: italic;
+}
+
+.ambient-code-block .cv {
+  color: rgba(214, 238, 255, 0.88);
+}
+
+.ambient-code-block .lt {
+  color: rgba(102, 232, 206, 0.78);
+}
+
+.ambient-code-block .ls {
+  color: rgba(210, 236, 255, 0.86);
+}
+
+.ambient-code-block .lo {
+  color: rgba(255, 224, 146, 0.92);
+}
+
+/* Hide side flanks cleanly on narrow/mobile screens where the tree fills the width */
+@media (max-width: 860px) {
+  .ambient-code-flank {
+    display: none;
+  }
+}
+
+
+/* =========================================================
+   Subtle Auto-Fading Vinyl Playback Toast
+   ========================================================= */
+.vinyl-toast {
+  position: fixed;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  padding: 8px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 220, 148, 0.42);
+  background: rgba(8, 20, 44, 0.78);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #fff3d2;
+  font-size: 13px;
+  letter-spacing: 0.05em;
+  box-shadow: 0 12px 30px rgba(0, 4, 16, 0.5), 0 0 20px rgba(255, 214, 122, 0.18);
+  pointer-events: none;
+  opacity: 0;
+  z-index: 48;
+  transition: opacity 0.28s ease, transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  white-space: nowrap;
+}
+
+.vinyl-toast.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* =========================================================
+   Physical Vinyl Record Stack Picker Modal (Click on 3D Stack)
+   ========================================================= */
+.vinyl-stack-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 41;
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vinyl-stack-modal.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.vinyl-stack-shell {
+  position: relative;
+  z-index: 2;
+  width: min(860px, 94vw);
+  max-height: 90vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 8px 6px 14px;
+  transform: translateY(18px) scale(0.95);
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.vinyl-stack-modal.is-open .vinyl-stack-shell {
+  transform: translateY(0) scale(1);
+}
+
+.vinyl-stack-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 6px;
+}
+
+.vinyl-stack-grid {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(18px, 2.8vw, 30px) clamp(14px, 2.4vw, 24px);
+  padding: 8px 4px;
+}
+
+.physical-vinyl-card {
+  position: relative;
+  border: none;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  justify-content: center;
+  transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.physical-vinyl-card:hover {
+  transform: translateY(-6px);
+}
+
+.vinyl-jacket-stage {
+  position: relative;
+  width: min(210px, 100%);
+  height: 158px;
+  display: flex;
+  align-items: center;
+}
+
+/* Square textured album sleeve on left */
+.vinyl-jacket-sleeve {
+  position: relative;
+  z-index: 3;
+  width: 152px;
+  height: 152px;
+  border-radius: 5px;
+  border: 1.5px solid rgba(255, 232, 178, 0.36);
+  padding: 9px;
+  box-shadow:
+    0 18px 36px rgba(0, 4, 16, 0.68),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition: box-shadow 0.28s ease, border-color 0.28s ease;
+}
+
+.physical-vinyl-card.is-active .vinyl-jacket-sleeve {
+  border-color: #f8d77f;
+  box-shadow:
+    0 22px 46px rgba(0, 4, 16, 0.8),
+    0 0 28px rgba(255, 218, 128, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+.jacket-inner-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border: 1px solid rgba(255, 236, 192, 0.3);
+  border-radius: 3px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+}
+
+.jacket-side-num {
+  font-family: Georgia, serif;
+  font-size: 9px;
+  letter-spacing: 0.22em;
+  opacity: 0.85;
+}
+
+.jacket-ring {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 240, 200, 0.35);
+  box-shadow: inset 0 0 12px rgba(255, 255, 255, 0.08);
+}
+
+.jacket-title {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #fff8ea;
+  line-height: 1.25;
+  letter-spacing: 0.02em;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.jacket-artist {
+  font-size: 11px;
+  color: rgba(235, 240, 252, 0.72);
+}
+
+/* Glossy grooved black vinyl disc peeking out the right side of the jacket */
+.vinyl-disc-out {
+  position: absolute;
+  left: 52px;
+  top: 7px;
+  width: 142px;
+  height: 142px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 50%, #19191f 0%, #08080b 62%, #18181f 100%);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 14px 30px rgba(0, 3, 14, 0.7);
+  display: grid;
+  place-items: center;
+  z-index: 2;
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.physical-vinyl-card:hover .vinyl-disc-out {
+  transform: translateX(22px) rotate(26deg);
+}
+
+.physical-vinyl-card.is-active .vinyl-disc-out {
+  transform: translateX(24px);
+}
+
+.physical-vinyl-card.is-playing .vinyl-disc-out {
+  animation: vinylPickSpin 5.5s linear infinite;
+}
+
+@keyframes vinylPickSpin {
+  from {
+    transform: translateX(24px) rotate(0deg);
+  }
+  to {
+    transform: translateX(24px) rotate(360deg);
+  }
+}
+
+.vinyl-disc-grooves {
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: repeating-radial-gradient(
+    circle at center,
+    rgba(255, 255, 255, 0.08) 0px,
+    rgba(255, 255, 255, 0.08) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
+.vinyl-disc-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 30deg,
+    transparent 0deg,
+    rgba(255, 255, 255, 0.15) 32deg,
+    transparent 70deg,
+    transparent 185deg,
+    rgba(255, 236, 186, 0.14) 220deg,
+    transparent 260deg
+  );
+}
+
+.vinyl-disc-center {
+  position: relative;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: 1.5px solid #fff;
+  display: grid;
+  place-items: center;
+  color: #fffdf5;
+  font-family: Georgia, serif;
+  font-size: 12px;
+  font-weight: 600;
+  z-index: 2;
+}
+
+.vinyl-disc-hole {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #0a0b10;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  z-index: 3;
+}
+
+@media (max-width: 780px) {
+  .vinyl-stack-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 500px) {
+  .vinyl-stack-grid {
+    grid-template-columns: 1fr;
+  }
+}

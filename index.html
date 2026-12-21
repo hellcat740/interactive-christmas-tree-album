@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Merry Christmas — 极光圣诞树</title>
+    <meta name="description" content="深蓝夜空与缓动极光下的可交互3D圣诞树、双信封礼物盒、相片叠与翻页精装相册" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600&family=Great+Vibes&family=Noto+Serif+SC:wght@300;400;500&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene-canvas"></canvas>
+
+      <!-- Subtle ambient vignette -->
+      <div class="vignette" aria-hidden="true"></div>
+
+      <!-- Peripheral blurred scrolling source code (left) & memory logs (right) -->
+      <div class="ambient-code-flank flank-left" aria-hidden="true">
+        <div class="ambient-code-track" id="ambient-code-left"></div>
+      </div>
+      <div class="ambient-code-flank flank-right" aria-hidden="true">
+        <div class="ambient-code-track" id="ambient-code-right"></div>
+      </div>
+
+      <!-- Subtle auto-fading vinyl playback status toast -->
+      <div class="vinyl-toast" id="vinyl-toast" aria-live="polite" aria-hidden="true"></div>
+
+      <!-- Subtle hover tooltip pill for gifts & photo albums -->
+      <div class="hover-pill" id="hover-pill" aria-hidden="true"></div>
+
+      <!-- Bottom Calligraphic Title -->
+      <div class="title-wrap" id="title-wrap" aria-live="polite">
+        <h1 class="merry-title">Merry Christmas</h1>
+      </div>
+
+      <!-- 1. Single Hanging Polaroid Preview Layer (Click on Tree Photo) -->
+      <div class="polaroid-layer" id="polaroid-layer" aria-hidden="true">
+        <div class="polaroid-backdrop" id="polaroid-backdrop"></div>
+        <div class="polaroid-card" id="polaroid-card" role="dialog" aria-label="拍立得相片预览">
+          <div class="polaroid-pin" aria-hidden="true"></div>
+          <button class="polaroid-close" id="polaroid-close" title="关闭预览" aria-label="关闭">×</button>
+          <div class="polaroid-photo-frame">
+            <img id="polaroid-img" src="" alt="圣诞回忆照片" />
+            <div class="polaroid-gloss" aria-hidden="true"></div>
+          </div>
+          <div class="polaroid-footer">
+            <div class="polaroid-caption" id="polaroid-caption"></div>
+            <div class="polaroid-meta">
+              <span class="polaroid-date" id="polaroid-date"></span>
+              <span class="polaroid-index" id="polaroid-index"></span>
+            </div>
+          </div>
+          <div class="polaroid-nav" id="polaroid-nav">
+            <button class="nav-btn" id="polaroid-prev" aria-label="上一张">‹</button>
+            <button class="nav-btn" id="polaroid-next" aria-label="下一张">›</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. Special Two-Envelope Physical Gift Box Modal -->
+      <div class="envelope-modal" id="envelope-modal" aria-hidden="true">
+        <div class="modal-backdrop" id="envelope-backdrop"></div>
+        <div class="envelope-shell" role="dialog" aria-label="双信封礼盒">
+          <div class="envelope-header">
+            <div class="gift-stack-title-group">
+              <span class="gift-badge">TWO LETTERS</span>
+              <h2 id="envelope-gift-title">冬日来信</h2>
+            </div>
+            <button type="button" class="modal-close-btn" id="envelope-close" aria-label="关闭礼盒">×</button>
+          </div>
+          <div class="envelope-box-stage" id="envelope-box-stage">
+            <div class="velvet-gift-tray" id="velvet-gift-tray">
+              <div class="tray-lining" aria-hidden="true"></div>
+              <div class="tray-tissue" aria-hidden="true"></div>
+              <div class="envelope-slot-row" id="envelope-grid"></div>
+              <div class="tray-front-lip" aria-hidden="true">
+                <span class="tray-ribbon-band"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. Gift Box / Envelope -> Interactive Clickable Photo Stack Modal -->
+      <div class="gift-stack-modal" id="gift-stack-modal" aria-hidden="true">
+        <div class="modal-backdrop" id="gift-stack-backdrop"></div>
+        <div class="gift-stack-shell" role="dialog" aria-label="礼盒相片叠">
+          <div class="gift-stack-header">
+            <div class="gift-stack-title-group">
+              <button type="button" class="pill-action-btn back-btn" id="gift-stack-back-btn" style="display: none">← 返回信封</button>
+              <span class="gift-badge" id="gift-stack-badge">GIFT BOX</span>
+              <h2 id="gift-stack-title">圣诞礼盒</h2>
+              <span class="gift-stack-count" id="gift-stack-count">01 / 08</span>
+            </div>
+            <div class="gift-stack-actions">
+              <button type="button" class="pill-action-btn" id="gift-stack-spread-btn">展开挑选</button>
+              <button type="button" class="modal-close-btn" id="gift-stack-close" aria-label="关闭礼盒">×</button>
+            </div>
+          </div>
+
+          <div class="gift-stack-body" id="gift-stack-body">
+            <button type="button" class="stack-side-nav prev" id="gift-stack-prev" aria-label="上一张">‹</button>
+            <div class="gift-stack-stage" id="gift-stack-stage"></div>
+            <div class="gift-stack-grid" id="gift-stack-grid"></div>
+            <button type="button" class="stack-side-nav next" id="gift-stack-next" aria-label="下一张">›</button>
+          </div>
+
+          <div class="gift-stack-thumbs" id="gift-stack-thumbs"></div>
+        </div>
+      </div>
+
+      <!-- 4. Photo Album -> Interactive Dual-Book 3D Page-Flipping Modal -->
+      <div class="album-modal" id="album-modal" aria-hidden="true">
+        <div class="modal-backdrop" id="album-backdrop"></div>
+        <div class="album-shell" role="dialog" aria-label="圣诞回忆相册">
+          <div class="album-topbar">
+            <div class="album-tabs" id="album-tabs"></div>
+            <button type="button" class="modal-close-btn album-close-btn" id="album-close" aria-label="合上相册">×</button>
+          </div>
+
+          <div class="album-stage">
+            <div class="album-book is-closed-front" id="album-book">
+              <div class="album-back-board" aria-hidden="true">
+                <div class="album-back-inner">
+                  <span class="back-star">✦</span>
+                  <span class="back-note">End of Winter Album</span>
+                </div>
+              </div>
+              <div class="album-spine-shadow" aria-hidden="true"></div>
+              <div class="album-sheets" id="album-sheets"></div>
+            </div>
+          </div>
+
+          <div class="album-controls">
+            <button type="button" class="album-nav-btn" id="album-prev" aria-label="上一页">‹ 上一页</button>
+            <span class="album-page-indicator" id="album-page-indicator">封面</span>
+            <button type="button" class="album-nav-btn" id="album-next" aria-label="下一页">下一页 ›</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 5. Physical Vinyl Record Stack Selector Modal (Click on 3D Vinyl Stack beside Gramophone) -->
+      <div class="vinyl-stack-modal" id="vinyl-stack-modal" aria-hidden="true">
+        <div class="modal-backdrop" id="vinyl-stack-backdrop"></div>
+        <div class="vinyl-stack-shell" role="dialog" aria-label="挑选黑胶唱片">
+          <div class="vinyl-stack-header">
+            <div class="gift-stack-title-group">
+              <span class="gift-badge">VINYL RECORDS</span>
+              <h2>黑胶唱片叠</h2>
+            </div>
+            <button type="button" class="modal-close-btn" id="vinyl-stack-close" aria-label="关闭唱片叠">×</button>
+          </div>
+          <div class="vinyl-stack-grid" id="vinyl-stack-grid"></div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
